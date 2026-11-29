@@ -3,635 +3,1020 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>AquaCore Systems — Shrimp Farm SCADA Dashboard</title>
-  <meta name="description" content="Real-time IoT SCADA dashboard for shrimp farm monitoring. Tracks dissolved oxygen, pH, and aeration status via AWS IoT Core." />
-  <meta name="theme-color" content="#0a1628" />
-
-  <!-- Google Fonts -->
+  <title>AquaCore — Aquaculture Monitoring System</title>
+  <meta name="description" content="Real-time aquaculture SCADA dashboard. Monitors dissolved oxygen, pH, and aeration via AWS IoT Core." />
+  <meta name="theme-color" content="#06091a" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
-
-  <!-- Chart.js -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
-  <!-- Chart.js annotation plugin -->
   <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-annotation@3.0.1/dist/chartjs-plugin-annotation.min.js"></script>
-
   <style>
     :root {
-      --bg-primary:    #040d1a;
-      --bg-secondary:  #071428;
-      --bg-card:       #0b1e3a;
-      --bg-card-hover: #0d2244;
-      --border:        #1a3458;
-      --border-accent: #2563eb;
-      --text-primary:  #e8f0fe;
-      --text-secondary:#8aabb8;
-      --text-muted:    #4a6b80;
-      --accent-blue:   #3b82f6;
-      --accent-cyan:   #06b6d4;
-      --accent-teal:   #14b8a6;
-      --accent-green:  #22c55e;
-      --accent-orange: #f59e0b;
-      --accent-red:    #ef4444;
-      --radius-sm:  6px;
-      --radius-md:  10px;
-      --radius-lg:  16px;
-      --radius-xl:  24px;
-      --font-main:  'Inter', sans-serif;
-      --font-mono:  'JetBrains Mono', monospace;
-      --transition: all 0.22s cubic-bezier(0.4, 0, 0.2, 1);
+      --bg:         #06091a;
+      --bg-surface: #0c1227;
+      --bg-card:    #101830;
+      --bg-hover:   #141e38;
+      --border:     #1c2d50;
+      --border-sub: #0f1e38;
+
+      --txt:        #dde6f5;
+      --txt-sec:    #7a9ab8;
+      --txt-muted:  #3d5470;
+
+      --blue:       #3b82f6;
+      --cyan:       #0ea5e9;
+      --green:      #10b981;
+      --amber:      #f59e0b;
+      --red:        #f43f5e;
+      --violet:     #818cf8;
+
+      --r-sm: 4px;
+      --r-md: 8px;
+      --r-lg: 12px;
+      --ease: all 0.18s ease;
+
+      --font: 'Inter', system-ui, sans-serif;
+      --mono: 'JetBrains Mono', ui-monospace, monospace;
     }
+
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
     html { scroll-behavior: smooth; }
+
     body {
-      font-family: var(--font-main);
-      background-color: var(--bg-primary);
-      color: var(--text-primary);
+      font-family: var(--font);
+      background: var(--bg);
+      color: var(--txt);
       min-height: 100vh;
-      line-height: 1.6;
+      line-height: 1.55;
       overflow-x: hidden;
+      font-size: 14px;
     }
+
+    /* subtle dot grid */
     body::before {
       content: '';
-      position: fixed;
-      inset: 0;
-      background-image:
-        linear-gradient(rgba(59,130,246,0.03) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(59,130,246,0.03) 1px, transparent 1px);
-      background-size: 40px 40px;
+      position: fixed; inset: 0;
+      background-image: radial-gradient(rgba(59,130,246,0.07) 1px, transparent 1px);
+      background-size: 28px 28px;
       pointer-events: none;
       z-index: 0;
     }
-    .app-wrapper {
-      position: relative;
-      z-index: 1;
-      max-width: 1440px;
+
+    .wrap {
+      position: relative; z-index: 1;
+      max-width: 1400px;
       margin: 0 auto;
-      padding: 0 24px 48px;
+      padding: 0 28px 56px;
     }
+
+    /* ── TOPBAR ─────────────────────────── */
     .topbar {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 20px 0;
+      padding: 18px 0 16px;
       border-bottom: 1px solid var(--border);
-      margin-bottom: 28px;
+      margin-bottom: 20px;
       flex-wrap: wrap;
-      gap: 16px;
+      gap: 12px;
     }
-    .brand { display: flex; align-items: center; gap: 14px; }
-    .brand-logo {
-      width: 44px; height: 44px;
-      border-radius: 10px;
-      background: linear-gradient(135deg, #0ea5e9 0%, #2563eb 60%, #7c3aed 100%);
+
+    .brand { display: flex; align-items: center; gap: 12px; }
+
+    .brand-mark {
+      width: 36px; height: 36px;
+      border-radius: var(--r-md);
+      background: linear-gradient(135deg, #0ea5e9, #3b82f6);
       display: flex; align-items: center; justify-content: center;
-      font-size: 22px;
-      box-shadow: 0 0 20px rgba(14,165,233,0.4);
       flex-shrink: 0;
     }
-    .brand-text h1 { font-size: 18px; font-weight: 700; letter-spacing: 0.5px; color: var(--text-primary); line-height: 1.2; }
-    .brand-text p  { font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1.5px; font-weight: 500; }
-    .topbar-right  { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
-    .status-pill {
-      display: flex; align-items: center; gap: 7px;
-      padding: 6px 14px;
-      background: rgba(34,197,94,0.1);
-      border: 1px solid rgba(34,197,94,0.3);
+
+    .brand-mark svg { width: 18px; height: 18px; fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+    .brand-name {
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.3px;
+      color: var(--txt);
+      line-height: 1.1;
+    }
+
+    .brand-sub {
+      font-size: 10.5px;
+      color: var(--txt-muted);
+      text-transform: uppercase;
+      letter-spacing: 1.4px;
+      font-weight: 500;
+      margin-top: 1px;
+    }
+
+    .topbar-right { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+
+    /* connection badge */
+    .conn-badge {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 4px 11px;
       border-radius: 100px;
-      font-size: 12px; font-weight: 500; color: var(--accent-green);
-      transition: var(--transition);
+      font-size: 11.5px; font-weight: 500;
+      border: 1px solid;
+      transition: var(--ease);
     }
-    .status-pill.error { background: rgba(239,68,68,0.1); border-color: rgba(239,68,68,0.3); color: var(--accent-red); }
-    .status-pill.sim   { background: rgba(245,158,11,0.1); border-color: rgba(245,158,11,0.3); color: var(--accent-orange); }
-    .pulse-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent-green); animation: pulse 2s ease-in-out infinite; }
-    .status-pill.error .pulse-dot { background: var(--accent-red); animation: none; }
-    .status-pill.sim   .pulse-dot { background: var(--accent-orange); }
-    @keyframes pulse { 0%,100% { opacity:1; transform:scale(1); } 50% { opacity:0.5; transform:scale(0.85); } }
-    .last-updated { font-size: 11px; color: var(--text-muted); font-family: var(--font-mono); }
-    .device-bar {
-      background: var(--bg-card); border: 1px solid var(--border);
-      border-radius: var(--radius-md); padding: 12px 20px;
-      display: flex; align-items: center; gap: 24px;
-      margin-bottom: 24px; flex-wrap: wrap; font-size: 12px;
+    .conn-badge.live    { background: rgba(16,185,129,0.08); border-color: rgba(16,185,129,0.25); color: var(--green); }
+    .conn-badge.error   { background: rgba(244,63,94,0.08);  border-color: rgba(244,63,94,0.25);  color: var(--red);   }
+    .conn-badge.sim     { background: rgba(245,158,11,0.08); border-color: rgba(245,158,11,0.25); color: var(--amber); }
+    .conn-badge.loading { background: rgba(59,130,246,0.08); border-color: rgba(59,130,246,0.25); color: var(--blue);  }
+
+    .dot {
+      width: 6px; height: 6px;
+      border-radius: 50%;
+      background: currentColor;
     }
-    .device-bar-item { display: flex; align-items: center; gap: 7px; color: var(--text-secondary); }
-    .device-bar-item strong { color: var(--text-primary); font-family: var(--font-mono); font-size: 11px; }
-    .device-bar-sep { width: 1px; height: 20px; background: var(--border); }
-    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 18px; margin-bottom: 24px; }
-    .kpi-card {
-      background: var(--bg-card); border: 1px solid var(--border);
-      border-radius: var(--radius-lg); padding: 24px 22px;
-      position: relative; overflow: hidden; transition: var(--transition); cursor: default;
+    .conn-badge.live .dot { animation: blink 2.2s ease-in-out infinite; }
+    @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+    .ts-label { font-size: 11px; color: var(--txt-muted); font-family: var(--mono); }
+
+    /* ── INFO BAR ───────────────────────── */
+    .infobar {
+      display: flex; align-items: center; gap: 0;
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--r-md);
+      margin-bottom: 20px;
+      overflow: hidden;
+      flex-wrap: wrap;
     }
-    .kpi-card::before {
-      content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px;
-      background: var(--card-accent, linear-gradient(90deg, var(--accent-blue), var(--accent-cyan)));
-      border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+
+    .infobar-cell {
+      display: flex; align-items: center; gap: 8px;
+      padding: 10px 18px;
+      border-right: 1px solid var(--border);
+      font-size: 11.5px;
+      color: var(--txt-sec);
+      white-space: nowrap;
     }
-    .kpi-card:hover { border-color: rgba(59,130,246,0.4); transform: translateY(-2px); box-shadow: 0 8px 32px rgba(0,0,0,0.3); }
-    .kpi-card-do  { --card-accent: linear-gradient(90deg, #06b6d4, #3b82f6); }
-    .kpi-card-ph  { --card-accent: linear-gradient(90deg, #8b5cf6, #06b6d4); }
-    .kpi-card-aer { --card-accent: linear-gradient(90deg, #22c55e, #14b8a6); }
-    .kpi-card-dev { --card-accent: linear-gradient(90deg, #f59e0b, #ef4444); }
-    .kpi-label { font-size: 11px; text-transform: uppercase; letter-spacing: 1.5px; color: var(--text-muted); font-weight: 600; margin-bottom: 10px; }
-    .kpi-value { font-size: 42px; font-weight: 800; letter-spacing: -1.5px; line-height: 1; margin-bottom: 6px; font-family: var(--font-mono); }
-    .kpi-unit  { font-size: 15px; font-weight: 400; color: var(--text-secondary); margin-left: 3px; }
-    .kpi-sub   { font-size: 12px; color: var(--text-secondary); margin-top: 8px; display: flex; align-items: center; gap: 5px; }
-    .kpi-badge { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 100px; font-size: 11px; font-weight: 600; }
-    .badge-normal  { background: rgba(34,197,94,0.15);  color: #22c55e; }
-    .badge-warning { background: rgba(245,158,11,0.15); color: #f59e0b; }
-    .badge-danger  { background: rgba(239,68,68,0.15);  color: #ef4444; }
-    .kpi-icon { position: absolute; top: 20px; right: 20px; font-size: 32px; opacity: 0.08; }
-    .main-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 20px; }
-    @media (max-width: 1024px) { .main-grid { grid-template-columns: 1fr; } }
-    .bottom-grid { display: grid; grid-template-columns: 380px 1fr; gap: 20px; }
-    @media (max-width: 1024px) { .bottom-grid { grid-template-columns: 1fr; } }
-    .panel { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; }
-    .panel-header { display: flex; align-items: center; justify-content: space-between; padding: 18px 22px; border-bottom: 1px solid var(--border); flex-wrap: wrap; gap: 10px; }
-    .panel-title { font-size: 13px; font-weight: 600; text-transform: uppercase; letter-spacing: 1px; color: var(--text-secondary); display: flex; align-items: center; gap: 8px; }
-    .panel-title .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--accent-cyan); box-shadow: 0 0 6px var(--accent-cyan); }
-    .panel-body { padding: 20px 22px; }
-    .chart-container { position: relative; height: 240px; padding: 0 4px; }
-    .aeration-status-banner { border-radius: var(--radius-md); padding: 18px 20px; display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; transition: var(--transition); }
-    .aer-banner-on  { background: rgba(34,197,94,0.08);  border: 1px solid rgba(34,197,94,0.3); }
-    .aer-banner-off { background: rgba(74,107,128,0.08); border: 1px solid rgba(74,107,128,0.2); }
-    .aer-status-label { font-size: 11px; text-transform: uppercase; letter-spacing: 1.5px; color: var(--text-muted); margin-bottom: 4px; }
-    .aer-status-value { font-size: 26px; font-weight: 800; font-family: var(--font-mono); letter-spacing: 2px; }
-    .aer-status-on  { color: var(--accent-green); text-shadow: 0 0 20px rgba(34,197,94,0.5); }
-    .aer-status-off { color: var(--text-muted); }
-    .aer-status-icon { font-size: 40px; opacity: 0.6; }
-    .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 20px; }
-    .btn { position: relative; padding: 14px 20px; border: none; border-radius: var(--radius-md); font-family: var(--font-main); font-size: 14px; font-weight: 600; letter-spacing: 0.5px; cursor: pointer; transition: var(--transition); display: flex; align-items: center; justify-content: center; gap: 8px; overflow: hidden; }
-    .btn:active { transform: scale(0.97); }
-    .btn:disabled { opacity: 0.4; cursor: not-allowed; }
-    .btn-on  { background: linear-gradient(135deg, #16a34a, #22c55e); color: #fff; box-shadow: 0 4px 20px rgba(34,197,94,0.3); }
-    .btn-on:hover:not(:disabled)  { box-shadow: 0 6px 28px rgba(34,197,94,0.5); transform: translateY(-1px); }
-    .btn-off { background: linear-gradient(135deg, #1e3a5f, #2d4f72); color: var(--text-secondary); border: 1px solid var(--border); }
-    .btn-off:hover:not(:disabled) { border-color: rgba(239,68,68,0.5); color: var(--accent-red); transform: translateY(-1px); }
-    .btn-export { width: 100%; background: transparent; border: 1px solid var(--border); color: var(--text-secondary); font-size: 13px; padding: 11px; margin-bottom: 10px; }
-    .btn-export:hover { border-color: var(--accent-cyan); color: var(--accent-cyan); }
-    .btn-sim { width: 100%; background: transparent; border: 1px dashed rgba(245,158,11,0.4); color: var(--accent-orange); font-size: 12px; padding: 10px; }
-    .btn-sim:hover { background: rgba(245,158,11,0.08); }
-    .cmd-feedback { font-size: 12px; font-family: var(--font-mono); color: var(--text-muted); text-align: center; min-height: 20px; transition: var(--transition); }
-    .cmd-feedback.success { color: var(--accent-green); }
-    .cmd-feedback.error   { color: var(--accent-red); }
-    .rule-item { display: flex; align-items: center; gap: 14px; padding: 12px 14px; border-radius: var(--radius-md); border: 1px solid var(--border); background: rgba(255,255,255,0.02); transition: var(--transition); margin-bottom: 8px; }
-    .rule-item:hover { border-color: rgba(59,130,246,0.3); }
-    .rule-icon { width: 36px; height: 36px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 18px; flex-shrink: 0; }
-    .rule-icon-on  { background: rgba(34,197,94,0.1); }
-    .rule-icon-off { background: rgba(239,68,68,0.1); }
-    .rule-text strong { display: block; font-size: 13px; color: var(--text-primary); margin-bottom: 2px; }
-    .rule-text small  { font-size: 11px; color: var(--text-muted); font-family: var(--font-mono); }
-    .data-table { width: 100%; border-collapse: collapse; font-size: 12px; }
-    .data-table thead th { text-align: left; padding: 10px 14px; color: var(--text-muted); font-size: 10px; text-transform: uppercase; letter-spacing: 1.2px; font-weight: 600; border-bottom: 1px solid var(--border); }
-    .data-table tbody tr { border-bottom: 1px solid rgba(26,52,88,0.5); transition: var(--transition); }
-    .data-table tbody tr:hover { background: rgba(255,255,255,0.03); }
-    .data-table td { padding: 10px 14px; color: var(--text-secondary); font-family: var(--font-mono); }
-    .data-table td.row-ts  { color: var(--text-muted); font-size: 11px; }
-    .data-table td.row-do  { color: var(--accent-cyan); }
-    .data-table td.row-ph  { color: #a78bfa; }
-    .data-table td.aer-on  { color: var(--accent-green); font-weight: 600; }
-    .data-table td.aer-off { color: var(--text-muted); font-weight: 600; }
-    .table-scroll { overflow-x: auto; }
-    .footer { display: flex; align-items: center; justify-content: space-between; padding: 20px 0 0; border-top: 1px solid var(--border); margin-top: 24px; font-size: 11px; color: var(--text-muted); flex-wrap: wrap; gap: 8px; }
-    .toast-container { position: fixed; bottom: 28px; right: 28px; z-index: 9999; display: flex; flex-direction: column; gap: 10px; pointer-events: none; }
-    .toast { background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 12px 18px; font-size: 13px; display: flex; align-items: center; gap: 10px; box-shadow: 0 8px 32px rgba(0,0,0,0.5); animation: toastIn 0.3s cubic-bezier(0.4,0,0.2,1) forwards; pointer-events: auto; }
-    .toast.success { border-left: 3px solid var(--accent-green); }
-    .toast.error   { border-left: 3px solid var(--accent-red); }
-    .toast.info    { border-left: 3px solid var(--accent-cyan); }
-    .toast.warning { border-left: 3px solid var(--accent-orange); }
-    @keyframes toastIn  { from { opacity:0; transform: translateX(20px) scale(0.95); } to { opacity:1; transform: translateX(0) scale(1); } }
-    @keyframes toastOut { to   { opacity:0; transform: translateX(20px) scale(0.95); } }
-    .spinner { width: 14px; height: 14px; border: 2px solid rgba(255,255,255,0.2); border-top-color: white; border-radius: 50%; animation: spin 0.6s linear infinite; display: inline-block; }
-    @keyframes spin { to { transform: rotate(360deg); } }
-    .chip { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; border-radius: 100px; font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; }
-    .chip-cyan { background: rgba(6,182,212,0.15); color: var(--accent-cyan); }
-    .chip-blue { background: rgba(59,130,246,0.15); color: var(--accent-blue); }
-    .sim-banner { background: rgba(245,158,11,0.08); border: 1px solid rgba(245,158,11,0.3); border-radius: var(--radius-md); padding: 12px 18px; font-size: 12px; color: var(--accent-orange); display: none; margin-bottom: 24px; align-items: center; gap: 10px; }
+    .infobar-cell:last-child { border-right: none; }
+    .infobar-cell .label { color: var(--txt-muted); font-size: 10px; text-transform: uppercase; letter-spacing: 1px; }
+    .infobar-cell .val   { color: var(--txt); font-family: var(--mono); font-size: 11px; font-weight: 500; }
+
+    .infobar-icon {
+      width: 6px; height: 6px;
+      border-radius: 50%;
+      background: var(--cyan);
+      flex-shrink: 0;
+    }
+
+    /* ── SIM BANNER ─────────────────────── */
+    .sim-banner {
+      display: none;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 11px 16px;
+      background: rgba(245,158,11,0.06);
+      border: 1px solid rgba(245,158,11,0.2);
+      border-radius: var(--r-md);
+      margin-bottom: 20px;
+      font-size: 12px;
+      color: rgba(245,158,11,0.9);
+      line-height: 1.5;
+    }
     .sim-banner.visible { display: flex; }
-    @media (max-width: 600px) { .kpi-value { font-size: 32px; } .topbar { flex-direction: column; align-items: flex-start; } .bottom-grid { grid-template-columns: 1fr; } }
+    .sim-banner-icon { width: 14px; height: 14px; border: 1.5px solid currentColor; border-radius: 50%; display:flex; align-items:center; justify-content:center; flex-shrink:0; margin-top:1px; font-size:9px; font-weight:700; }
+    .sim-banner strong { font-weight: 600; }
+
+    /* ── KPI GRID ───────────────────────── */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+    @media (max-width: 1100px) { .kpi-grid { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 600px)  { .kpi-grid { grid-template-columns: 1fr; } }
+
+    .kpi-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--r-lg);
+      padding: 20px 20px 18px;
+      position: relative;
+      overflow: hidden;
+      transition: var(--ease);
+    }
+    .kpi-card::after {
+      content: '';
+      position: absolute;
+      bottom: 0; left: 0; right: 0;
+      height: 1px;
+      background: var(--kpi-line, var(--blue));
+      opacity: 0.5;
+    }
+    .kpi-card:hover { border-color: rgba(59,130,246,0.3); background: var(--bg-hover); }
+
+    .kpi-card-do   { --kpi-line: var(--cyan); }
+    .kpi-card-ph   { --kpi-line: var(--violet); }
+    .kpi-card-aer  { --kpi-line: var(--green); }
+    .kpi-card-dev  { --kpi-line: var(--blue); }
+
+    .kpi-label {
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 1.4px;
+      color: var(--txt-muted);
+      font-weight: 600;
+      margin-bottom: 10px;
+    }
+
+    .kpi-value {
+      font-size: 38px;
+      font-weight: 700;
+      letter-spacing: -1px;
+      line-height: 1;
+      margin-bottom: 8px;
+      font-family: var(--mono);
+    }
+    .kpi-unit { font-size: 14px; font-weight: 400; color: var(--txt-sec); margin-left: 2px; }
+
+    .kpi-status {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 2px 8px;
+      border-radius: 3px;
+      font-size: 10.5px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .ks-ok   { background: rgba(16,185,129,0.1); color: var(--green); }
+    .ks-warn { background: rgba(245,158,11,0.1); color: var(--amber); }
+    .ks-err  { background: rgba(244,63,94,0.1);  color: var(--red);   }
+
+    /* ── CHARTS ─────────────────────────── */
+    .chart-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      margin-bottom: 14px;
+    }
+    @media (max-width: 900px) { .chart-grid { grid-template-columns: 1fr; } }
+
+    .panel {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--r-lg);
+      overflow: hidden;
+    }
+
+    .panel-head {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border-sub);
+      flex-wrap: wrap; gap: 8px;
+    }
+
+    .panel-title {
+      font-size: 11.5px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: var(--txt-sec);
+      display: flex; align-items: center; gap: 7px;
+    }
+
+    .panel-title-dot {
+      width: 6px; height: 6px;
+      border-radius: 50%;
+      background: var(--dot-color, var(--cyan));
+    }
+
+    .panel-meta {
+      font-size: 10.5px;
+      color: var(--txt-muted);
+      display: flex; align-items: center; gap: 12px;
+    }
+
+    .legend-item {
+      display: flex; align-items: center; gap: 4px;
+    }
+    .legend-line {
+      width: 14px; height: 1.5px;
+      border-top: 1.5px dashed currentColor;
+    }
+
+    .panel-body { padding: 16px 18px; }
+
+    .chart-wrap { position: relative; height: 220px; }
+
+    /* ── BOTTOM GRID ────────────────────── */
+    .bottom-grid {
+      display: grid;
+      grid-template-columns: 340px 1fr;
+      gap: 14px;
+    }
+    @media (max-width: 900px) { .bottom-grid { grid-template-columns: 1fr; } }
+
+    /* ── CONTROL PANEL ──────────────────── */
+    .aer-status-block {
+      border-radius: var(--r-md);
+      padding: 16px 18px;
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 16px;
+      border: 1px solid;
+      transition: var(--ease);
+    }
+    .aer-on  { background: rgba(16,185,129,0.06); border-color: rgba(16,185,129,0.2); }
+    .aer-off { background: rgba(28,45,80,0.4);    border-color: var(--border); }
+
+    .aer-state-label { font-size: 10px; text-transform: uppercase; letter-spacing: 1.3px; color: var(--txt-muted); margin-bottom: 3px; }
+    .aer-state-val   { font-size: 22px; font-weight: 700; font-family: var(--mono); letter-spacing: 2px; }
+    .aer-state-on    { color: var(--green); }
+    .aer-state-off   { color: var(--txt-muted); }
+
+    .aer-indicator {
+      width: 32px; height: 32px;
+      border-radius: 50%;
+      border: 2px solid;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .aer-ind-on  { border-color: var(--green); background: rgba(16,185,129,0.1); }
+    .aer-ind-off { border-color: var(--border); background: transparent; }
+    .aer-ind-on::after  { content:''; width:10px; height:10px; border-radius:50%; background: var(--green); box-shadow: 0 0 8px var(--green); }
+    .aer-ind-off::after { content:''; width:10px; height:10px; border-radius:50%; background: var(--border); }
+
+    .btn-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+
+    .btn {
+      padding: 11px 16px;
+      border: 1px solid transparent;
+      border-radius: var(--r-md);
+      font-family: var(--font);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: var(--ease);
+      display: flex; align-items: center; justify-content: center; gap: 6px;
+    }
+    .btn:disabled { opacity: 0.35; cursor: not-allowed; }
+    .btn:active:not(:disabled) { transform: scale(0.98); }
+
+    .btn-start {
+      background: var(--green);
+      color: #fff;
+      border-color: var(--green);
+      box-shadow: 0 2px 12px rgba(16,185,129,0.25);
+    }
+    .btn-start:hover:not(:disabled) { background: #0ea871; box-shadow: 0 4px 18px rgba(16,185,129,0.4); }
+
+    .btn-stop {
+      background: transparent;
+      color: var(--txt-sec);
+      border-color: var(--border);
+    }
+    .btn-stop:hover:not(:disabled) { border-color: var(--red); color: var(--red); }
+
+    .btn-secondary {
+      width: 100%;
+      background: transparent;
+      border-color: var(--border);
+      color: var(--txt-sec);
+      font-size: 12px;
+      padding: 9px;
+      margin-bottom: 8px;
+    }
+    .btn-secondary:hover:not(:disabled) { border-color: var(--cyan); color: var(--cyan); }
+
+    .btn-sim-toggle {
+      width: 100%;
+      background: transparent;
+      border: 1px dashed rgba(245,158,11,0.3);
+      color: var(--amber);
+      font-size: 11.5px;
+      padding: 8px;
+    }
+    .btn-sim-toggle:hover { background: rgba(245,158,11,0.05); }
+
+    .cmd-status {
+      font-size: 11px;
+      font-family: var(--mono);
+      color: var(--txt-muted);
+      text-align: center;
+      min-height: 18px;
+      margin-bottom: 14px;
+      transition: var(--ease);
+    }
+    .cmd-status.ok   { color: var(--green); }
+    .cmd-status.fail { color: var(--red); }
+    .cmd-status.warn { color: var(--amber); }
+
+    .divider { height: 1px; background: var(--border-sub); margin: 14px 0; }
+
+    .rules-label {
+      font-size: 9.5px;
+      text-transform: uppercase;
+      letter-spacing: 1.4px;
+      color: var(--txt-muted);
+      font-weight: 600;
+      margin-bottom: 8px;
+    }
+
+    .rule-row {
+      display: flex; align-items: center; gap: 10px;
+      padding: 9px 12px;
+      border: 1px solid var(--border-sub);
+      border-radius: var(--r-sm);
+      margin-bottom: 6px;
+      background: rgba(255,255,255,0.01);
+    }
+
+    .rule-pip {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+    .rule-pip-on  { background: var(--green); }
+    .rule-pip-off { background: var(--red); }
+
+    .rule-row strong { font-size: 12px; color: var(--txt); font-weight: 600; }
+    .rule-row span   { font-size: 11px; color: var(--txt-muted); font-family: var(--mono); margin-left: auto; }
+
+    /* ── TABLE ──────────────────────────── */
+    .data-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+
+    .data-table thead th {
+      text-align: left;
+      padding: 10px 14px;
+      color: var(--txt-muted);
+      font-size: 9.5px;
+      text-transform: uppercase;
+      letter-spacing: 1.2px;
+      font-weight: 600;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+
+    .data-table tbody tr {
+      border-bottom: 1px solid var(--border-sub);
+      transition: background 0.1s;
+    }
+    .data-table tbody tr:hover { background: rgba(255,255,255,0.02); }
+    .data-table tbody tr:last-child { border-bottom: none; }
+
+    .data-table td {
+      padding: 9px 14px;
+      color: var(--txt-sec);
+      font-family: var(--mono);
+      white-space: nowrap;
+    }
+    .data-table td.c-ts   { color: var(--txt-muted); font-size: 11px; }
+    .data-table td.c-do   { color: var(--cyan); }
+    .data-table td.c-ph   { color: var(--violet); }
+    .data-table td.c-on   { color: var(--green); font-weight: 600; }
+    .data-table td.c-off  { color: var(--txt-muted); font-weight: 600; }
+    .data-table td.c-dev  { color: var(--txt-muted); font-size: 11px; }
+
+    .table-scroll { overflow-x: auto; max-height: 380px; overflow-y: auto; }
+
+    .row-count {
+      display: inline-flex; align-items: center;
+      padding: 2px 8px;
+      background: rgba(59,130,246,0.1);
+      color: var(--blue);
+      border-radius: 3px;
+      font-size: 10px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    /* ── FOOTER ─────────────────────────── */
+    .footer {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 16px 0 0;
+      border-top: 1px solid var(--border-sub);
+      margin-top: 20px;
+      font-size: 11px;
+      color: var(--txt-muted);
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+    .footer-mono { font-family: var(--mono); font-size: 10.5px; }
+
+    /* ── TOAST ──────────────────────────── */
+    .toast-wrap {
+      position: fixed; bottom: 24px; right: 24px;
+      z-index: 9999;
+      display: flex; flex-direction: column; gap: 8px;
+      pointer-events: none;
+    }
+
+    .toast {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--r-md);
+      padding: 11px 16px;
+      font-size: 12.5px;
+      color: var(--txt-sec);
+      box-shadow: 0 8px 32px rgba(0,0,0,0.5);
+      animation: tin 0.25s ease forwards;
+      pointer-events: auto;
+      max-width: 360px;
+      line-height: 1.4;
+    }
+    .toast.ok   { border-left: 3px solid var(--green); }
+    .toast.fail { border-left: 3px solid var(--red); }
+    .toast.warn { border-left: 3px solid var(--amber); }
+    .toast.info { border-left: 3px solid var(--cyan); }
+
+    @keyframes tin  { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:translateY(0); } }
+    @keyframes tout { to   { opacity:0; transform:translateY(8px); } }
+
+    /* ── SPINNER ────────────────────────── */
+    .spinner {
+      width: 11px; height: 11px;
+      border: 1.5px solid rgba(255,255,255,0.15);
+      border-top-color: white;
+      border-radius: 50%;
+      animation: spin 0.55s linear infinite;
+      display: inline-block; vertical-align: middle;
+    }
+    @keyframes spin { to { transform:rotate(360deg); } }
+
+    /* ── ENDPOINT CHIPS ─────────────────── */
+    .chip {
+      font-size: 10px; font-family: var(--mono);
+      padding: 2px 7px;
+      border-radius: 3px;
+      font-weight: 500;
+      text-transform: none;
+    }
+    .chip-cyan { background: rgba(14,165,233,0.1); color: var(--cyan); }
   </style>
 </head>
 <body>
-<div class="app-wrapper">
+<div class="wrap">
 
+  <!-- TOPBAR -->
   <header class="topbar">
     <div class="brand">
-      <div class="brand-logo">🦐</div>
-      <div class="brand-text">
-        <h1>AquaCore Systems</h1>
-        <p>Shrimp Farm IoT · SCADA Dashboard</p>
+      <div class="brand-mark">
+        <svg viewBox="0 0 24 24"><path d="M3 12h18M3 6h18M3 18h18"/><circle cx="12" cy="12" r="3"/></svg>
+      </div>
+      <div>
+        <div class="brand-name">AquaCore</div>
+        <div class="brand-sub">Aquaculture Monitoring System</div>
       </div>
     </div>
     <div class="topbar-right">
-      <div id="connectionStatus" class="status-pill">
-        <div class="pulse-dot"></div>
-        <span id="statusText">Connecting…</span>
+      <div id="connBadge" class="conn-badge loading">
+        <div class="dot"></div>
+        <span id="connText">Connecting</span>
       </div>
-      <div class="last-updated" id="lastUpdatedLabel">—</div>
+      <div class="ts-label" id="tsLabel">—</div>
     </div>
   </header>
 
+  <!-- SIM BANNER -->
   <div class="sim-banner" id="simBanner">
-    ⚠️ &nbsp;<strong>Simulation Mode Active</strong> — Live AWS endpoint unreachable (CORS or network block). Data is randomly generated for UI preview. Enable CORS on API Gateway (Access-Control-Allow-Origin: *) to restore live data.
+    <div class="sim-banner-icon">!</div>
+    <div>
+      <strong>Simulation Mode</strong> — Live endpoint unreachable. API Gateway CORS headers are not configured for
+      <code>POST /aeration</code>. Contact the backend owner to add <code>Access-Control-Allow-Origin: *</code>
+      and redeploy the <code>prod</code> stage. Displaying synthetic data.
+    </div>
   </div>
 
-  <div class="device-bar">
-    <div class="device-bar-item">📡 <span>Device:</span> <strong>shrimp-farm-controller</strong></div>
-    <div class="device-bar-sep"></div>
-    <div class="device-bar-item">🌐 <span>Region:</span> <strong>ap-southeast-2</strong></div>
-    <div class="device-bar-sep"></div>
-    <div class="device-bar-item">🗄️ <span>Pipeline:</span> <strong>IoT Core → Lambda → DynamoDB → API GW</strong></div>
-    <div class="device-bar-sep"></div>
-    <div class="device-bar-item">🔄 <span>Poll Interval:</span> <strong>10s</strong></div>
-    <div class="device-bar-sep"></div>
-    <div class="device-bar-item">📊 <span>Chart History:</span> <strong>50 readings</strong></div>
+  <!-- INFO BAR -->
+  <div class="infobar">
+    <div class="infobar-cell">
+      <div class="infobar-icon"></div>
+      <span class="label">Device</span>
+      <span class="val">shrimp-farm-controller</span>
+    </div>
+    <div class="infobar-cell">
+      <span class="label">Region</span>
+      <span class="val">ap-southeast-2</span>
+    </div>
+    <div class="infobar-cell">
+      <span class="label">Pipeline</span>
+      <span class="val">IoT Core → Lambda → DynamoDB → API GW</span>
+    </div>
+    <div class="infobar-cell">
+      <span class="label">Poll</span>
+      <span class="val">10 s</span>
+    </div>
+    <div class="infobar-cell">
+      <span class="label">History</span>
+      <span class="val">50 readings</span>
+    </div>
   </div>
 
-  <section class="kpi-grid" aria-label="Key Performance Indicators">
+  <!-- KPI CARDS -->
+  <section class="kpi-grid" aria-label="Key metrics">
+
     <div class="kpi-card kpi-card-do">
-      <div class="kpi-icon">💧</div>
-      <div class="kpi-label">💧 Dissolved Oxygen</div>
-      <div class="kpi-value" id="doValue" style="color: var(--accent-cyan)">—<span class="kpi-unit">mg/L</span></div>
-      <div class="kpi-sub">Status: <span class="kpi-badge" id="doStatus">—</span></div>
+      <div class="kpi-label">Dissolved Oxygen</div>
+      <div class="kpi-value" id="doVal" style="color:var(--cyan)">—<span class="kpi-unit">mg/L</span></div>
+      <div class="kpi-status ks-warn" id="doStatus" style="margin-top:6px;">—</div>
     </div>
+
     <div class="kpi-card kpi-card-ph">
-      <div class="kpi-icon">🧪</div>
-      <div class="kpi-label">🧪 pH Level</div>
-      <div class="kpi-value" id="phValue" style="color: #a78bfa">—</div>
-      <div class="kpi-sub">Status: <span class="kpi-badge" id="phStatus">—</span></div>
+      <div class="kpi-label">pH Level</div>
+      <div class="kpi-value" id="phVal" style="color:var(--violet)">—</div>
+      <div class="kpi-status ks-ok" id="phStatus" style="margin-top:6px;">—</div>
     </div>
+
     <div class="kpi-card kpi-card-aer">
-      <div class="kpi-icon">💨</div>
-      <div class="kpi-label">💨 Aeration System</div>
-      <div class="kpi-value" id="aerValue" style="font-size:32px; padding-top:4px;">—</div>
-      <div class="kpi-sub" id="aerSub">Auto-controlled by DO level</div>
+      <div class="kpi-label">Aeration</div>
+      <div class="kpi-value" id="aerVal" style="font-size:28px; padding-top:5px; color:var(--txt-muted)">—</div>
+      <div class="kpi-status" id="aerStatus" style="margin-top:6px;">Auto-controlled</div>
     </div>
+
     <div class="kpi-card kpi-card-dev">
-      <div class="kpi-icon">📶</div>
-      <div class="kpi-label">📶 Last Telemetry</div>
-      <div class="kpi-value" style="font-size:20px; color: var(--text-secondary); padding-top:6px;" id="tsValue">—</div>
-      <div class="kpi-sub" id="tsSub">—</div>
+      <div class="kpi-label">Last Reading</div>
+      <div class="kpi-value" id="lastTs" style="font-size:17px; color:var(--txt-sec); padding-top:6px; letter-spacing:0;">—</div>
+      <div style="font-size:11px; color:var(--txt-muted); margin-top:6px;" id="lastDev">—</div>
     </div>
+
   </section>
 
-  <div class="main-grid">
+  <!-- CHARTS -->
+  <div class="chart-grid">
+
     <div class="panel">
-      <div class="panel-header">
+      <div class="panel-head">
         <div class="panel-title">
-          <div class="dot" style="background: var(--accent-cyan); box-shadow: 0 0 6px var(--accent-cyan);"></div>
-          Dissolved Oxygen Trend
+          <div class="panel-title-dot" style="--dot-color:var(--cyan)"></div>
+          Dissolved Oxygen
         </div>
-        <div style="display:flex; gap:10px; align-items:center; font-size:11px; color:var(--text-muted);">
-          <span style="color:#ef4444;">━ &lt;5.0 trigger</span>
-          <span style="color:#22c55e;">━ &gt;7.5 cutoff</span>
+        <div class="panel-meta">
+          <div class="legend-item"><div class="legend-line" style="color:#f43f5e;"></div><span style="color:var(--txt-muted)"> &lt; 5.0 ON</span></div>
+          <div class="legend-item"><div class="legend-line" style="color:#10b981;"></div><span style="color:var(--txt-muted)"> &gt; 7.5 OFF</span></div>
         </div>
       </div>
-      <div class="panel-body" style="padding:16px 20px;">
-        <div class="chart-container"><canvas id="doChart" aria-label="Dissolved Oxygen trend chart"></canvas></div>
+      <div class="panel-body">
+        <div class="chart-wrap"><canvas id="doChart" aria-label="DO trend"></canvas></div>
       </div>
     </div>
+
     <div class="panel">
-      <div class="panel-header">
+      <div class="panel-head">
         <div class="panel-title">
-          <div class="dot" style="background:#a78bfa; box-shadow:0 0 6px #a78bfa;"></div>
-          pH Level Trend
+          <div class="panel-title-dot" style="--dot-color:var(--violet)"></div>
+          pH Level
         </div>
-        <div style="font-size:11px; color:var(--text-muted);">Optimal: 7.5 – 8.5</div>
+        <div class="panel-meta">Optimal 7.5 – 8.5</div>
       </div>
-      <div class="panel-body" style="padding:16px 20px;">
-        <div class="chart-container"><canvas id="phChart" aria-label="pH level trend chart"></canvas></div>
+      <div class="panel-body">
+        <div class="chart-wrap"><canvas id="phChart" aria-label="pH trend"></canvas></div>
       </div>
     </div>
+
   </div>
 
+  <!-- BOTTOM -->
   <div class="bottom-grid">
+
+    <!-- Control Panel -->
     <div class="panel">
-      <div class="panel-header">
+      <div class="panel-head">
         <div class="panel-title">
-          <div class="dot" style="background:var(--accent-green); box-shadow:0 0 6px var(--accent-green);"></div>
-          Manual Aeration Control
+          <div class="panel-title-dot" style="--dot-color:var(--green)"></div>
+          Aeration Control
         </div>
         <span class="chip chip-cyan">POST /aeration</span>
       </div>
       <div class="panel-body">
-        <div class="aeration-status-banner" id="aerBanner">
+
+        <div class="aer-status-block" id="aerBlock">
           <div>
-            <div class="aer-status-label">Current State</div>
-            <div class="aer-status-value" id="aerBannerVal">—</div>
+            <div class="aer-state-label">Current State</div>
+            <div class="aer-state-val aer-state-off" id="aerBlockVal">—</div>
           </div>
-          <div class="aer-status-icon" id="aerBannerIcon">—</div>
+          <div class="aer-indicator aer-ind-off" id="aerIndicator"></div>
         </div>
+
         <div class="btn-row">
-          <button class="btn btn-on"  id="btnOn"  onclick="sendAerationCommand('ON')"  aria-label="Turn aeration ON">▶ Aeration ON</button>
-          <button class="btn btn-off" id="btnOff" onclick="sendAerationCommand('OFF')" aria-label="Turn aeration OFF">⏹ Aeration OFF</button>
+          <button class="btn btn-start" id="btnOn"  onclick="sendAerationCommand('ON')"  aria-label="Activate aeration">Activate</button>
+          <button class="btn btn-stop"  id="btnOff" onclick="sendAerationCommand('OFF')" aria-label="Deactivate aeration">Deactivate</button>
         </div>
-        <div class="cmd-feedback" id="cmdFeedback">Ready to send command</div>
-        <div style="height:1px; background:var(--border); margin:18px 0;"></div>
-        <button class="btn btn-export" id="btnExport" onclick="exportCSV()" aria-label="Export data to CSV">📥 Export CSV (last 50 readings)</button>
-        <button class="btn btn-sim"    id="btnSim"    onclick="toggleSimMode()"        aria-label="Toggle simulation mode">🔬 Toggle Live Simulation Mode</button>
-        <div style="margin-top:20px;">
-          <div style="font-size:10px; text-transform:uppercase; letter-spacing:1.5px; color:var(--text-muted); margin-bottom:10px; font-weight:600;">Auto-Control Rules (Backend)</div>
-          <div class="rule-item">
-            <div class="rule-icon rule-icon-on">💨</div>
-            <div class="rule-text"><strong>Aeration → ON</strong><small>DO &lt; 5.0 mg/L triggers aeration automatically</small></div>
-          </div>
-          <div class="rule-item">
-            <div class="rule-icon rule-icon-off">🛑</div>
-            <div class="rule-text"><strong>Aeration → OFF</strong><small>DO &gt; 7.5 mg/L turns aeration off automatically</small></div>
-          </div>
+
+        <div class="cmd-status" id="cmdStatus">Ready</div>
+
+        <div class="divider"></div>
+
+        <button class="btn btn-secondary" onclick="exportCSV()" aria-label="Export CSV">Export Telemetry CSV</button>
+        <button class="btn btn-sim-toggle" onclick="toggleSimMode()" aria-label="Toggle simulation">Toggle Simulation Mode</button>
+
+        <div class="divider"></div>
+
+        <div class="rules-label">Auto-Control Rules</div>
+        <div class="rule-row">
+          <div class="rule-pip rule-pip-on"></div>
+          <strong>Aeration ON</strong>
+          <span>DO &lt; 5.0 mg/L</span>
         </div>
+        <div class="rule-row">
+          <div class="rule-pip rule-pip-off"></div>
+          <strong>Aeration OFF</strong>
+          <span>DO &gt; 7.5 mg/L</span>
+        </div>
+
       </div>
     </div>
 
+    <!-- Telemetry Table -->
     <div class="panel">
-      <div class="panel-header">
-        <div class="panel-title"><div class="dot"></div> Recent Telemetry Log</div>
-        <span class="chip chip-blue" id="tableRowCount">— rows</span>
+      <div class="panel-head">
+        <div class="panel-title">
+          <div class="panel-title-dot" style="--dot-color:var(--blue)"></div>
+          Telemetry Log
+        </div>
+        <span class="row-count" id="rowCount">— rows</span>
       </div>
       <div class="panel-body" style="padding:0;">
         <div class="table-scroll">
-          <table class="data-table" id="dataTable" aria-label="Recent sensor readings">
+          <table class="data-table" aria-label="Sensor readings">
             <thead>
               <tr>
                 <th>Timestamp (IST)</th>
                 <th>DO (mg/L)</th>
                 <th>pH</th>
                 <th>Aeration</th>
-                <th>Device ID</th>
+                <th>Device</th>
               </tr>
             </thead>
             <tbody id="tableBody">
-              <tr><td colspan="5" style="text-align:center; padding:32px; color:var(--text-muted);">Loading data…</td></tr>
+              <tr><td colspan="5" style="text-align:center;padding:36px;color:var(--txt-muted);">Fetching data...</td></tr>
             </tbody>
           </table>
         </div>
       </div>
     </div>
+
   </div>
 
+  <!-- FOOTER -->
   <footer class="footer">
-    <div><strong>AquaCore Systems</strong> — IoT Shrimp Farm Dashboard &nbsp;·&nbsp; Built for <strong>Harsha bhaiya</strong> 🙏 &nbsp;·&nbsp; AWS ap-southeast-2</div>
-    <div style="font-family:var(--font-mono);">GET /sensors &nbsp;|&nbsp; POST /aeration</div>
+    <div>AquaCore Aquaculture Monitoring System &nbsp;&middot;&nbsp; AWS IoT Core &nbsp;&middot;&nbsp; ap-southeast-2</div>
+    <div class="footer-mono">GET /sensors &nbsp;|&nbsp; POST /aeration</div>
   </footer>
-</div>
 
-<div class="toast-container" id="toastContainer" aria-live="polite"></div>
+</div><!-- end wrap -->
+
+<div class="toast-wrap" id="toastWrap" aria-live="polite"></div>
 
 <script>
-const BASE_URL    = 'https://kexr53z1t9.execute-api.ap-southeast-2.amazonaws.com/prod';
-const DEVICE_ID   = 'shrimp-farm-controller';
-const POLL_MS     = 10000;
-const CHART_LIMIT = 50;
-const KPI_LIMIT   = 1;
+// ── CONFIG ───────────────────────────────────────────
+const BASE     = 'https://kexr53z1t9.execute-api.ap-southeast-2.amazonaws.com/prod';
+const DEVICE   = 'shrimp-farm-controller';
+const POLL_MS  = 10000;
+const HIST     = 50;
 
-let simMode      = false;
-let chartHistory = [];
-let doChart      = null;
-let phChart      = null;
-let pollTimer    = null;
-let isSending    = false;
-let failCount    = 0;
-let simHistory   = [];
-let simAerState  = 'OFF';
-let simLastDO    = 6.5;
+// ── STATE ────────────────────────────────────────────
+let simMode    = false;
+let chartHist  = [];
+let simHist    = [];
+let simAer     = 'OFF';
+let simDO      = 6.5;
+let doChart, phChart, timer;
+let isSending  = false;
+let fails      = 0;
 
-Chart.defaults.color = '#8aabb8';
-Chart.defaults.font  = { family: "'Inter', sans-serif", size: 11 };
+// ── CHARTS ───────────────────────────────────────────
+Chart.defaults.color = '#3d5470';
+Chart.defaults.font  = { family: "'Inter',system-ui,sans-serif", size: 11 };
+
+function mkGrad(ctx, c1, c2) {
+  const g = ctx.createLinearGradient(0,0,0,220);
+  g.addColorStop(0, c1); g.addColorStop(1, c2);
+  return g;
+}
 
 function initCharts() {
-  const ctxDO = document.getElementById('doChart').getContext('2d');
-  const ctxPH = document.getElementById('phChart').getContext('2d');
-  const doGrad = ctxDO.createLinearGradient(0,0,0,240);
-  doGrad.addColorStop(0,'rgba(6,182,212,0.3)'); doGrad.addColorStop(1,'rgba(6,182,212,0)');
-  const phGrad = ctxPH.createLinearGradient(0,0,0,240);
-  phGrad.addColorStop(0,'rgba(167,139,250,0.3)'); phGrad.addColorStop(1,'rgba(167,139,250,0)');
+  const c1 = document.getElementById('doChart').getContext('2d');
+  const c2 = document.getElementById('phChart').getContext('2d');
 
-  const commonOpts = {
+  const base = {
     responsive: true, maintainAspectRatio: false,
-    animation: { duration: 400 },
-    interaction: { mode: 'index', intersect: false },
+    animation: { duration: 350 },
+    interaction: { mode:'index', intersect:false },
     plugins: {
-      legend: { display: false },
-      tooltip: { backgroundColor: '#071428', borderColor: '#1a3458', borderWidth: 1, titleColor: '#e8f0fe', bodyColor: '#8aabb8', padding: 10 },
+      legend: { display:false },
+      tooltip: {
+        backgroundColor:'#101830', borderColor:'#1c2d50', borderWidth:1,
+        titleColor:'#dde6f5', bodyColor:'#7a9ab8', padding:10,
+        callbacks: { title: items => items[0].label }
+      },
     },
     scales: {
-      x: { grid: { color: 'rgba(26,52,88,0.6)' }, ticks: { maxTicksLimit: 8, maxRotation: 0 } },
-      y: { grid: { color: 'rgba(26,52,88,0.6)' }, ticks: { count: 6 } },
+      x: { grid:{ color:'rgba(28,45,80,0.6)', drawBorder:false }, ticks:{ maxTicksLimit:7, maxRotation:0, color:'#3d5470' } },
+      y: { grid:{ color:'rgba(28,45,80,0.6)', drawBorder:false }, ticks:{ color:'#3d5470', count:5 } },
     },
   };
 
-  doChart = new Chart(ctxDO, {
-    type: 'line',
-    data: { labels: [], datasets: [{ label: 'DO (mg/L)', data: [], borderColor: '#06b6d4', backgroundColor: doGrad, borderWidth: 2, pointRadius: 3, pointBackgroundColor: '#06b6d4', tension: 0.4, fill: true }] },
-    options: {
-      ...commonOpts,
-      plugins: {
-        ...commonOpts.plugins,
-        annotation: {
-          annotations: {
-            lowLine:  { type:'line', yMin:5.0, yMax:5.0, borderColor:'#ef4444', borderWidth:1.5, borderDash:[5,4], label: { content:'ON < 5.0',  display:true, position:'end', backgroundColor:'rgba(239,68,68,0.15)', color:'#ef4444', font:{size:10} } },
-            highLine: { type:'line', yMin:7.5, yMax:7.5, borderColor:'#22c55e', borderWidth:1.5, borderDash:[5,4], label: { content:'OFF > 7.5', display:true, position:'end', backgroundColor:'rgba(34,197,94,0.15)', color:'#22c55e', font:{size:10} } },
-          }
-        }
-      },
-      scales: { ...commonOpts.scales, y: { ...commonOpts.scales.y, min: 0, max: 12 } },
+  doChart = new Chart(c1, {
+    type:'line',
+    data:{ labels:[], datasets:[{ label:'DO (mg/L)', data:[], borderColor:'#0ea5e9',
+      backgroundColor: mkGrad(c1,'rgba(14,165,233,0.18)','rgba(14,165,233,0)'),
+      borderWidth:1.8, pointRadius:2.5, pointBackgroundColor:'#0ea5e9', tension:0.4, fill:true }] },
+    options:{ ...base,
+      plugins:{ ...base.plugins, annotation:{ annotations:{
+        lo:{ type:'line', yMin:5, yMax:5, borderColor:'rgba(244,63,94,0.6)', borderWidth:1.5, borderDash:[4,4],
+             label:{ content:'5.0 — ON', display:true, position:'end', backgroundColor:'rgba(244,63,94,0.1)', color:'#f43f5e', font:{size:9.5}, padding:{x:5,y:2} } },
+        hi:{ type:'line', yMin:7.5, yMax:7.5, borderColor:'rgba(16,185,129,0.6)', borderWidth:1.5, borderDash:[4,4],
+             label:{ content:'7.5 — OFF', display:true, position:'end', backgroundColor:'rgba(16,185,129,0.1)', color:'#10b981', font:{size:9.5}, padding:{x:5,y:2} } },
+      }}},
+      scales:{ ...base.scales, y:{ ...base.scales.y, min:0, max:12 } }
     }
   });
 
-  phChart = new Chart(ctxPH, {
-    type: 'line',
-    data: { labels: [], datasets: [{ label: 'pH', data: [], borderColor: '#a78bfa', backgroundColor: phGrad, borderWidth: 2, pointRadius: 3, pointBackgroundColor: '#a78bfa', tension: 0.4, fill: true }] },
-    options: {
-      ...commonOpts,
-      plugins: {
-        ...commonOpts.plugins,
-        annotation: {
-          annotations: {
-            optLow:  { type:'line', yMin:7.5, yMax:7.5, borderColor:'rgba(167,139,250,0.4)', borderWidth:1, borderDash:[4,4], label: { content:'Opt.Low 7.5',  display:true, position:'start', backgroundColor:'rgba(167,139,250,0.1)', color:'#a78bfa', font:{size:10} } },
-            optHigh: { type:'line', yMin:8.5, yMax:8.5, borderColor:'rgba(167,139,250,0.4)', borderWidth:1, borderDash:[4,4], label: { content:'Opt.High 8.5', display:true, position:'start', backgroundColor:'rgba(167,139,250,0.1)', color:'#a78bfa', font:{size:10} } },
-          }
-        }
-      },
-      scales: { ...commonOpts.scales, y: { ...commonOpts.scales.y, min: 6, max: 10 } },
+  phChart = new Chart(c2, {
+    type:'line',
+    data:{ labels:[], datasets:[{ label:'pH', data:[], borderColor:'#818cf8',
+      backgroundColor: mkGrad(c2,'rgba(129,140,248,0.18)','rgba(129,140,248,0)'),
+      borderWidth:1.8, pointRadius:2.5, pointBackgroundColor:'#818cf8', tension:0.4, fill:true }] },
+    options:{ ...base,
+      plugins:{ ...base.plugins, annotation:{ annotations:{
+        lo:{ type:'line', yMin:7.5, yMax:7.5, borderColor:'rgba(129,140,248,0.4)', borderWidth:1, borderDash:[4,4],
+             label:{ content:'7.5', display:true, position:'start', backgroundColor:'rgba(129,140,248,0.08)', color:'#818cf8', font:{size:9.5}, padding:{x:5,y:2} } },
+        hi:{ type:'line', yMin:8.5, yMax:8.5, borderColor:'rgba(129,140,248,0.4)', borderWidth:1, borderDash:[4,4],
+             label:{ content:'8.5', display:true, position:'start', backgroundColor:'rgba(129,140,248,0.08)', color:'#818cf8', font:{size:9.5}, padding:{x:5,y:2} } },
+      }}},
+      scales:{ ...base.scales, y:{ ...base.scales.y, min:6, max:10 } }
     }
   });
 }
 
-function updateCharts(data) {
-  const sorted = [...data].sort((a,b) => Number(a.timestamp)-Number(b.timestamp));
-  chartHistory = sorted;
-  const labels = sorted.map(d => new Date(Number(d.timestamp)).toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',second:'2-digit'}));
-  doChart.data.labels = labels;
-  doChart.data.datasets[0].data = sorted.map(d => parseFloat(d.do));
+function pushCharts(data) {
+  const s = [...data].sort((a,b) => +a.timestamp - +b.timestamp);
+  chartHist = s;
+  const labels = s.map(d => new Date(+d.timestamp).toLocaleTimeString('en-IN',{hour:'2-digit',minute:'2-digit',second:'2-digit'}));
+  doChart.data.labels = phChart.data.labels = labels;
+  doChart.data.datasets[0].data = s.map(d => +d.do);
+  phChart.data.datasets[0].data = s.map(d => +d.ph);
   doChart.update('none');
-  phChart.data.labels = labels;
-  phChart.data.datasets[0].data = sorted.map(d => parseFloat(d.ph));
   phChart.update('none');
 }
 
-function updateKPIs(latest) {
-  const doVal = parseFloat(latest.do);
-  const phVal = parseFloat(latest.ph);
-  const aer   = latest.aeration;
-  const ts    = Number(latest.timestamp);
+// ── KPI ──────────────────────────────────────────────
+function setKPIs(r) {
+  const dv = +r.do, pv = +r.ph, aer = r.aeration, ts = +r.timestamp;
 
-  document.getElementById('doValue').innerHTML = doVal.toFixed(2) + '<span class="kpi-unit">mg/L</span>';
-  let doCls = 'badge-warning', doTxt = '~ In Range';
-  if (doVal < 5.0) { doCls = 'badge-danger'; doTxt = '⚠ Low — Aeration ON'; }
-  else if (doVal > 7.5) { doCls = 'badge-normal'; doTxt = '✓ High — Aeration OFF'; }
-  document.getElementById('doStatus').className = 'kpi-badge '+doCls;
-  document.getElementById('doStatus').textContent = doTxt;
+  document.getElementById('doVal').innerHTML = dv.toFixed(2)+'<span class="kpi-unit">mg/L</span>';
+  const doSt = document.getElementById('doStatus');
+  if      (dv < 5.0) { doSt.className='kpi-status ks-err';  doSt.textContent='Low — Aeration Active'; }
+  else if (dv > 7.5) { doSt.className='kpi-status ks-ok';   doSt.textContent='Optimal'; }
+  else               { doSt.className='kpi-status ks-warn';  doSt.textContent='Acceptable'; }
 
-  document.getElementById('phValue').textContent = phVal.toFixed(2);
-  let phCls = 'badge-normal', phTxt = '✓ Optimal';
-  if (phVal < 7.0 || phVal > 9.0) { phCls='badge-danger';  phTxt='⚠ Out of Range'; }
-  else if (phVal < 7.5 || phVal > 8.5) { phCls='badge-warning'; phTxt='~ Acceptable'; }
-  document.getElementById('phStatus').className = 'kpi-badge '+phCls;
-  document.getElementById('phStatus').textContent = phTxt;
+  document.getElementById('phVal').textContent = pv.toFixed(2);
+  const phSt = document.getElementById('phStatus');
+  if      (pv < 7.0 || pv > 9.0) { phSt.className='kpi-status ks-err';  phSt.textContent='Out of Range'; }
+  else if (pv < 7.5 || pv > 8.5) { phSt.className='kpi-status ks-warn'; phSt.textContent='Acceptable'; }
+  else                            { phSt.className='kpi-status ks-ok';   phSt.textContent='Optimal'; }
 
-  const isOn = aer === 'ON';
-  document.getElementById('aerValue').textContent = aer;
-  document.getElementById('aerValue').style.color  = isOn ? '#22c55e' : '#8aabb8';
-  document.getElementById('aerBanner').className   = 'aeration-status-banner ' + (isOn ? 'aer-banner-on' : 'aer-banner-off');
-  document.getElementById('aerBannerVal').textContent = aer;
-  document.getElementById('aerBannerVal').className   = 'aer-status-value ' + (isOn ? 'aer-status-on' : 'aer-status-off');
-  document.getElementById('aerBannerIcon').textContent = isOn ? '💨' : '⏹';
+  setAerUI(aer);
 
-  const dtStr = ts ? new Date(ts).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'}) : '—';
-  document.getElementById('tsValue').textContent = dtStr;
-  document.getElementById('tsSub').textContent   = 'Device: ' + latest.deviceId;
-  document.getElementById('lastUpdatedLabel').textContent = 'Updated: ' + new Date().toLocaleTimeString('en-IN');
+  document.getElementById('lastTs').textContent = ts ? new Date(ts).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'}) : '—';
+  document.getElementById('lastDev').textContent = r.deviceId;
+  document.getElementById('tsLabel').textContent = 'Updated ' + new Date().toLocaleTimeString('en-IN');
 }
 
-function updateTable(data) {
-  const sorted = [...data].sort((a,b) => Number(b.timestamp)-Number(a.timestamp));
-  document.getElementById('tableRowCount').textContent = sorted.length + ' rows';
-  document.getElementById('tableBody').innerHTML = sorted.map(d => {
-    const ts = new Date(Number(d.timestamp)).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'});
-    const on = d.aeration === 'ON';
-    return '<tr><td class="row-ts">'+ts+'</td><td class="row-do">'+parseFloat(d.do).toFixed(2)+'</td><td class="row-ph">'+parseFloat(d.ph).toFixed(2)+'</td><td class="row-aer '+(on?'aer-on':'aer-off')+'">'+d.aeration+'</td><td style="color:var(--text-muted);font-size:11px;">'+d.deviceId+'</td></tr>';
+function setAerUI(aer) {
+  const on = aer === 'ON';
+  document.getElementById('aerVal').textContent = aer;
+  document.getElementById('aerVal').style.color = on ? 'var(--green)' : 'var(--txt-muted)';
+
+  const block = document.getElementById('aerBlock');
+  block.className = 'aer-status-block ' + (on ? 'aer-on' : 'aer-off');
+  const bv = document.getElementById('aerBlockVal');
+  bv.textContent = aer;
+  bv.className = 'aer-state-val ' + (on ? 'aer-state-on' : 'aer-state-off');
+  document.getElementById('aerIndicator').className = 'aer-indicator ' + (on ? 'aer-ind-on' : 'aer-ind-off');
+}
+
+// ── TABLE ─────────────────────────────────────────────
+function setTable(data) {
+  const s = [...data].sort((a,b)=>+b.timestamp - +a.timestamp);
+  document.getElementById('rowCount').textContent = s.length+' rows';
+  document.getElementById('tableBody').innerHTML = s.map(d => {
+    const ts = new Date(+d.timestamp).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'});
+    const on = d.aeration==='ON';
+    return '<tr>'
+      +'<td class="c-ts">'+ts+'</td>'
+      +'<td class="c-do">'+parseFloat(d.do).toFixed(2)+'</td>'
+      +'<td class="c-ph">'+parseFloat(d.ph).toFixed(2)+'</td>'
+      +'<td class="'+(on?'c-on':'c-off')+'">'+d.aeration+'</td>'
+      +'<td class="c-dev">'+d.deviceId+'</td>'
+      +'</tr>';
   }).join('');
 }
 
-async function fetchLiveData() {
+// ── FETCH ─────────────────────────────────────────────
+async function fetchLive() {
   try {
     const [r1, r2] = await Promise.all([
-      fetch(BASE_URL+'/sensors?limit='+KPI_LIMIT+'&deviceId='+DEVICE_ID),
-      fetch(BASE_URL+'/sensors?limit='+CHART_LIMIT+'&deviceId='+DEVICE_ID),
+      fetch(BASE+'/sensors?limit=1&deviceId='+DEVICE),
+      fetch(BASE+'/sensors?limit='+HIST+'&deviceId='+DEVICE),
     ]);
-    if (!r1.ok || !r2.ok) throw new Error('HTTP '+r1.status);
-    const kpiData = await r1.json();
-    const chartData = await r2.json();
-    if (!Array.isArray(kpiData) || kpiData.length === 0) throw new Error('Empty');
-    if (simMode) { toggleSimMode(false); showToast('✅ Live data restored — exiting simulation','success'); }
-    updateKPIs(kpiData[0]);
-    updateCharts(chartData);
-    updateTable(chartData);
-    setStatus('live');
+    if (!r1.ok) throw new Error('HTTP '+r1.status);
+    const kpi = await r1.json();
+    const hist = await r2.json();
+    if (!Array.isArray(kpi) || !kpi.length) throw new Error('Empty response');
+    if (simMode) { toggleSim(false); toast('Live data restored.','ok'); }
+    setKPIs(kpi[0]); pushCharts(hist); setTable(hist);
+    setConn('live'); fails = 0;
     return true;
   } catch(e) {
-    console.warn('[AquaCore] Fetch failed:', e.message);
+    console.warn('[AquaCore]', e.message);
     return false;
   }
 }
 
-function genSimReading() {
-  let doDelta = (Math.random()-0.48)*0.3;
-  if (simAerState==='ON')  doDelta += 0.1;
-  if (simAerState==='OFF') doDelta -= 0.05;
-  simLastDO = Math.max(2, Math.min(11, simLastDO+doDelta));
-  if (simLastDO < 5.0) simAerState = 'ON';
-  if (simLastDO > 7.5) simAerState = 'OFF';
-  return { do: simLastDO.toFixed(2), ph: (7.5+Math.random()*1.2).toFixed(2), aeration: simAerState, deviceId: DEVICE_ID+'-SIM', timestamp: String(Date.now()) };
+// ── SIM ───────────────────────────────────────────────
+function simTick() {
+  let d = (Math.random()-0.47)*0.3;
+  if (simAer==='ON')  d += 0.12;
+  if (simAer==='OFF') d -= 0.06;
+  simDO = Math.max(2, Math.min(11, simDO+d));
+  if (simDO < 5.0) simAer = 'ON';
+  if (simDO > 7.5) simAer = 'OFF';
+  const r = { do:simDO.toFixed(2), ph:(7.5+Math.random()*1.1).toFixed(2), aeration:simAer, deviceId:DEVICE+'[SIM]', timestamp:String(Date.now()) };
+  simHist.push(r); if(simHist.length>HIST) simHist.shift();
+  setKPIs(r); pushCharts(simHist); setTable(simHist);
+  document.getElementById('tsLabel').textContent = '[SIM] ' + new Date().toLocaleTimeString('en-IN');
 }
 
-function runSimTick() {
-  const r = genSimReading();
-  simHistory.push(r);
-  if (simHistory.length > CHART_LIMIT) simHistory.shift();
-  updateKPIs(r);
-  updateCharts(simHistory);
-  updateTable(simHistory);
-  document.getElementById('lastUpdatedLabel').textContent = 'SIM: '+new Date().toLocaleTimeString('en-IN');
-}
-
-function toggleSimMode(force) {
-  if (typeof force === 'boolean') simMode = force;
-  else simMode = !simMode;
+function toggleSim(force) {
+  simMode = typeof force==='boolean' ? force : !simMode;
   document.getElementById('simBanner').classList.toggle('visible', simMode);
-  setStatus(simMode ? 'sim' : 'connecting');
+  setConn(simMode ? 'sim' : 'loading');
+  clearInterval(timer);
   if (simMode) {
-    clearInterval(pollTimer);
-    simHistory=[]; simLastDO=6.5; simAerState='OFF';
-    runSimTick();
-    pollTimer = setInterval(runSimTick, POLL_MS);
-    showToast('🔬 Simulation mode active','warning');
+    simHist=[]; simDO=6.5; simAer='OFF';
+    simTick(); timer = setInterval(simTick, POLL_MS);
+    toast('Simulation mode active.','warn');
   } else {
-    clearInterval(pollTimer);
-    startPolling();
+    startPoll();
   }
 }
 
-function setStatus(state) {
-  const pill = document.getElementById('connectionStatus');
-  const text = document.getElementById('statusText');
-  pill.className = 'status-pill';
-  if (state==='live')        text.textContent = 'Live — AWS IoT Core';
-  else if (state==='error')  { pill.classList.add('error'); text.textContent='Connection Error'; }
-  else if (state==='sim')    { pill.classList.add('sim');   text.textContent='Simulation Mode'; }
-  else                       text.textContent='Connecting…';
-}
-
+// ── POLLING ───────────────────────────────────────────
 async function poll() {
   if (simMode) return;
-  const ok = await fetchLiveData();
+  const ok = await fetchLive();
   if (!ok) {
-    failCount++;
-    if (failCount >= 2) {
-      setStatus('error');
-      showToast('⚠ Endpoint unreachable — switching to Simulation Mode','warning');
-      toggleSimMode(true);
-      failCount = 0;
+    fails++;
+    if (fails >= 2) {
+      setConn('error');
+      toast('Live endpoint unreachable. Switching to simulation mode.','warn');
+      toggleSim(true); fails=0;
     }
-  } else { failCount = 0; }
+  }
 }
 
-function startPolling() { poll(); pollTimer = setInterval(poll, POLL_MS); }
+function startPoll() { poll(); timer = setInterval(poll, POLL_MS); }
 
+// ── CONN STATUS ───────────────────────────────────────
+function setConn(state) {
+  const b = document.getElementById('connBadge');
+  const t = document.getElementById('connText');
+  b.className = 'conn-badge '+state;
+  const map = { live:'Connected', error:'Disconnected', sim:'Simulation', loading:'Connecting' };
+  t.textContent = map[state] || 'Connecting';
+}
+
+// ── AERATION COMMAND ──────────────────────────────────
 async function sendAerationCommand(cmd) {
   if (isSending) return;
   if (simMode) {
-    simAerState = cmd;
-    setFeedback('[SIM] Command "'+cmd+'" applied locally','success');
-    showToast('🔬 Simulation: Aeration '+cmd,'info');
+    simAer = cmd;
+    setStatus('Command applied in simulation.','ok');
+    toast('Simulation: Aeration '+cmd+'.','info');
     return;
   }
   isSending = true;
   document.getElementById('btnOn').disabled = document.getElementById('btnOff').disabled = true;
-  setFeedback('<span class="spinner"></span>&nbsp; Sending '+cmd+'…','');
+  setStatus('<span class="spinner"></span> Sending...','');
+
   try {
-    const res = await fetch(BASE_URL+'/aeration', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ command: cmd }),
+    const res = await fetch(BASE+'/aeration', {
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({command:cmd}),
     });
     if (!res.ok) throw new Error('HTTP '+res.status);
-    setFeedback('✓ Command "'+cmd+'" accepted by backend','success');
-    showToast('✅ Aeration '+cmd+' sent successfully','success');
+    setStatus('Command accepted by backend.','ok');
+    toast('Aeration '+cmd+' — command confirmed.','ok');
     setTimeout(poll, 1500);
   } catch(e) {
-    const isCors = (e instanceof TypeError && e.message === 'Failed to fetch');
-    if (isCors) {
-      // Browser blocked the preflight — CORS not configured on POST /aeration
-      // Apply optimistically to local UI so operator isn't stuck
-      _applyAerationLocally(cmd);
-      setFeedback('⚠ CORS blocked — applied locally. Backend needs OPTIONS headers.','error');
-      showToast('⚠ CORS blocked on POST /aeration — command applied to UI only. Ask backend to enable CORS on API Gateway.','warning');
+    if (e instanceof TypeError && e.message==='Failed to fetch') {
+      // CORS preflight blocked
+      applyAerLocally(cmd);
+      setStatus('API Gateway CORS not configured. UI updated locally.','warn');
+      toast('POST /aeration blocked by CORS. Enable Access-Control-Allow-Origin on API Gateway and redeploy.','warn');
     } else {
-      setFeedback('✗ Failed: '+e.message,'error');
-      showToast('❌ Aeration command failed: '+e.message,'error');
+      setStatus('Error: '+e.message,'fail');
+      toast('Command failed: '+e.message,'fail');
     }
   } finally {
     isSending = false;
@@ -639,44 +1024,41 @@ async function sendAerationCommand(cmd) {
   }
 }
 
-function _applyAerationLocally(cmd) {
-  // Optimistically update UI state without a confirmed backend response
-  const isOn = cmd === 'ON';
-  document.getElementById('aerValue').textContent = cmd;
-  document.getElementById('aerValue').style.color  = isOn ? '#22c55e' : '#8aabb8';
-  document.getElementById('aerBanner').className   = 'aeration-status-banner ' + (isOn ? 'aer-banner-on' : 'aer-banner-off');
-  document.getElementById('aerBannerVal').textContent = cmd;
-  document.getElementById('aerBannerVal').className   = 'aer-status-value ' + (isOn ? 'aer-status-on' : 'aer-status-off');
-  document.getElementById('aerBannerIcon').textContent = isOn ? '💨' : '⏹';
-}
+function applyAerLocally(cmd) { setAerUI(cmd); }
 
-function setFeedback(msg, type) {
-  const el = document.getElementById('cmdFeedback');
+function setStatus(msg, cls) {
+  const el = document.getElementById('cmdStatus');
   el.innerHTML = msg;
-  el.className = 'cmd-feedback '+type;
+  el.className = 'cmd-status '+(cls||'');
 }
 
+// ── CSV EXPORT ────────────────────────────────────────
 function exportCSV() {
-  const data = simMode ? simHistory : chartHistory;
-  if (!data || !data.length) { showToast('⚠ No data to export yet','warning'); return; }
+  const data = simMode ? simHist : chartHist;
+  if (!data.length) { toast('No data available to export.','warn'); return; }
   const rows = data.map(d => {
-    const ist = new Date(Number(d.timestamp)).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'});
+    const ist = new Date(+d.timestamp).toLocaleString('en-IN',{timeZone:'Asia/Kolkata'});
     return [ist, d.timestamp, d.do, d.ph, d.aeration, d.deviceId].join(',');
   });
-  const csv = ['Timestamp_IST,Timestamp_Unix,DO_mg_L,pH,Aeration,DeviceID', ...rows].join('\n');
-  const a   = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([csv],{type:'text/csv'})), download: 'aquacore_'+new Date().toISOString().slice(0,19).replace(/[:.]/g,'-')+'.csv' });
+  const csv = 'Timestamp_IST,Timestamp_Unix,DO_mgL,pH,Aeration,DeviceID\n' + rows.join('\n');
+  const a = Object.assign(document.createElement('a'), {
+    href: URL.createObjectURL(new Blob([csv],{type:'text/csv'})),
+    download: 'aquacore_'+new Date().toISOString().slice(0,19).replace(/[:.]/g,'-')+'.csv'
+  });
   document.body.appendChild(a); a.click(); document.body.removeChild(a);
-  showToast('📥 Exported '+data.length+' rows to CSV','success');
+  toast('Exported '+data.length+' records.','ok');
 }
 
-function showToast(message, type='info') {
-  const c = document.getElementById('toastContainer');
-  const t = Object.assign(document.createElement('div'), { className:'toast '+type, textContent:message });
+// ── TOAST ─────────────────────────────────────────────
+function toast(msg, type) {
+  const c = document.getElementById('toastWrap');
+  const t = Object.assign(document.createElement('div'),{ className:'toast '+(type||'info'), textContent:msg });
   c.appendChild(t);
-  setTimeout(() => { t.style.animation='toastOut 0.3s cubic-bezier(0.4,0,0.2,1) forwards'; setTimeout(()=>t.remove(),300); }, 4000);
+  setTimeout(()=>{ t.style.animation='tout 0.25s ease forwards'; setTimeout(()=>t.remove(),250); }, 4500);
 }
 
-document.addEventListener('DOMContentLoaded', () => { initCharts(); setStatus('connecting'); startPolling(); });
+// ── BOOT ──────────────────────────────────────────────
+document.addEventListener('DOMContentLoaded',()=>{ initCharts(); setConn('loading'); startPoll(); });
 </script>
 </body>
 </html>
