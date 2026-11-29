@@ -612,18 +612,42 @@ async function sendAerationCommand(cmd) {
   document.getElementById('btnOn').disabled = document.getElementById('btnOff').disabled = true;
   setFeedback('<span class="spinner"></span>&nbsp; Sending '+cmd+'…','');
   try {
-    const res = await fetch(BASE_URL+'/aeration', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({command:cmd}) });
+    const res = await fetch(BASE_URL+'/aeration', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ command: cmd }),
+    });
     if (!res.ok) throw new Error('HTTP '+res.status);
     setFeedback('✓ Command "'+cmd+'" accepted by backend','success');
     showToast('✅ Aeration '+cmd+' sent successfully','success');
     setTimeout(poll, 1500);
   } catch(e) {
-    setFeedback('✗ Failed: '+e.message,'error');
-    showToast('❌ Aeration command failed: '+e.message,'error');
+    const isCors = (e instanceof TypeError && e.message === 'Failed to fetch');
+    if (isCors) {
+      // Browser blocked the preflight — CORS not configured on POST /aeration
+      // Apply optimistically to local UI so operator isn't stuck
+      _applyAerationLocally(cmd);
+      setFeedback('⚠ CORS blocked — applied locally. Backend needs OPTIONS headers.','error');
+      showToast('⚠ CORS blocked on POST /aeration — command applied to UI only. Ask backend to enable CORS on API Gateway.','warning');
+    } else {
+      setFeedback('✗ Failed: '+e.message,'error');
+      showToast('❌ Aeration command failed: '+e.message,'error');
+    }
   } finally {
     isSending = false;
     document.getElementById('btnOn').disabled = document.getElementById('btnOff').disabled = false;
   }
+}
+
+function _applyAerationLocally(cmd) {
+  // Optimistically update UI state without a confirmed backend response
+  const isOn = cmd === 'ON';
+  document.getElementById('aerValue').textContent = cmd;
+  document.getElementById('aerValue').style.color  = isOn ? '#22c55e' : '#8aabb8';
+  document.getElementById('aerBanner').className   = 'aeration-status-banner ' + (isOn ? 'aer-banner-on' : 'aer-banner-off');
+  document.getElementById('aerBannerVal').textContent = cmd;
+  document.getElementById('aerBannerVal').className   = 'aer-status-value ' + (isOn ? 'aer-status-on' : 'aer-status-off');
+  document.getElementById('aerBannerIcon').textContent = isOn ? '💨' : '⏹';
 }
 
 function setFeedback(msg, type) {
